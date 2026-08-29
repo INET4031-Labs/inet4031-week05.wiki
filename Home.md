@@ -21,6 +21,24 @@ In this lab, you deploy the kube-prometheus-stack using Helm into your k3d clust
 - Week 4 complete: k3d cluster running, application deployed, OpenTofu managing Kubernetes resources
 - `helm` available in the container (installed in this lab)
 
+### Pulling This Week's Starter Content Into Your Team Repo
+
+This repo (`inet4031-week05`) is instructor-provided starter/reference content for Week 5, not something you clone standalone. Pull only what you need into your team's single repo. The System Admin leads this step.
+
+```bash
+git clone https://github.com/INET4031-Labs/inet4031-week05.git temp-week05
+rm -rf temp-week05/.git
+mkdir -p week-5
+mv temp-week05/prometheus-values.yaml temp-week05/smoke-test.js week-5/
+cp -r temp-week05/docs/. docs/
+cp temp-week05/scripts/check-week5.sh scripts/
+rm -rf temp-week05
+```
+
+> **Why remove `temp-week05/.git` before copying anything in?** If you skip that step, you'd end up with a second, independent Git repository nested inside your team's repository. Git would track your team repo but ignore everything inside `temp-week05`, so none of the starter files would actually show up when you check `git status`.
+
+`prometheus-values.yaml` and `smoke-test.js` land in `week-5/` and still have `TODO` review comments for you to work through -- they are starting points, not finished answers. `docs/` merges into your repo's root-level `docs/`.
+
 ### Sprint Review: Sprint 2
 
 **Step 1.** Open the sprint board. Move all Sprint 2 items to Done. For incomplete items, add a one-line note on what remains.
@@ -118,6 +136,10 @@ kubectl get pods -n monitoring --watch
 
 Wait until all pods show `Running` or `Completed`. Press `Ctrl+C` when stable.
 
+**Take a screenshot of all monitoring pods in the `Running` state. Add it to your team's Google Doc.**
+
+**Discussion (add to Google Doc):** kube-prometheus-stack was deployed with Helm. What is the difference between `helm install` and `kubectl apply -f`? Why would a team choose Helm for this use case? This lab required Prometheus to scrape cAdvisor and kubelet, not just node_exporter. What does node_exporter provide that kubelet/cAdvisor does not, and vice versa?
+
 ---
 
 ### Part 2: Verify cAdvisor/kubelet Metrics Are Available
@@ -205,7 +227,11 @@ Title: `HTTP 5xx Error Rate`
 
 Save the dashboard as "Flask USE Dashboard."
 
+**Take a screenshot of the Flask USE Dashboard in Grafana with at least one panel showing data. Add it to your team's Google Doc.**
+
 **Step 14.** Configure a Grafana alert on the HTTP error rate panel. Set the alert to fire when the error rate exceeds 1% for one minute.
+
+**Discussion (add to Google Doc):** What would a production team do when an alert fires at 3am on a metric they have never analyzed before? What would they look at first? Your alert fires after one minute above threshold - what are the risks of setting the alert threshold too low? Too high?
 
 ---
 
@@ -244,6 +270,8 @@ k6 run week-5/smoke-test.js
 ```
 
 Watch your Grafana Flask USE Dashboard while k6 runs. You should see activity in the CPU utilization panel.
+
+**Discussion (add to Google Doc):** The USE method asks you to examine Utilization, Saturation, and Errors for each resource. Walk through all three for your Flask container using what you saw in Grafana during the smoke test. Be specific about which metric represents each category.
 
 **Step 18.** Stop the port-forward.
 
@@ -300,6 +328,8 @@ If you see `FAIL`: Week 9's CPU throttling diagnosis will not work. Fix kubelet 
 ./scripts/check-week5.sh
 ```
 
+**Take a screenshot of `./scripts/check-week5.sh` passing. Add it to your team's Google Doc.**
+
 ---
 
 ### Deliverables
@@ -309,23 +339,6 @@ If you see `FAIL`: Week 9's CPU throttling diagnosis will not work. Fix kubelet 
 - Grafana "Flask USE Dashboard" screenshot in Google Doc
 - Screenshot of `container_cpu_cfs_throttled_seconds_total` returning data from Prometheus (labeled "Week 9 Dependency Verified")
 - `./scripts/check-week5.sh` runs clean
-
-**Screenshot requirements:**
-
-- **Screenshot 1:** All monitoring pods in `Running` state
-- **Screenshot 2:** Prometheus query returning data for `container_cpu_cfs_throttled_seconds_total` (MANDATORY)
-- **Screenshot 3:** Flask USE Dashboard in Grafana with at least one panel showing data
-- **Screenshot 4:** `./scripts/check-week5.sh` passing
-
----
-
-### Reflection Questions (Answer in Google Doc)
-
-1. The USE method asks you to examine Utilization, Saturation, and Errors for each resource. Walk through all three for your Flask container using what you saw in Grafana during the smoke test. Be specific about which metric represents each category.
-2. This lab required Prometheus to scrape cAdvisor and kubelet, not just node_exporter. What does node_exporter provide that kubelet/cAdvisor does not, and vice versa?
-3. Grafana shows historical metric data. What would a production team do when an alert fires at 3am on a metric they have never analyzed before? What would they look at first?
-4. kube-prometheus-stack was deployed with Helm. What is the difference between `helm install` and `kubectl apply -f`? Why would a team choose Helm for this use case?
-5. (Extend) Your Grafana alert fires after one minute above threshold. What are the risks of setting the alert threshold too low? Too high?
 
 ---
 
