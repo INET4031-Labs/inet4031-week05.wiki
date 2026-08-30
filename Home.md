@@ -43,9 +43,9 @@ rm -rf temp-week05
 
 **Step 1.** Open the sprint board. Move all Sprint 2 items to Done. For incomplete items, add a one-line note on what remains.
 
-### Sprint Review: Sprint 1
+### Sprint Review: Sprint 2
 
-**Step 1.** Open your team's GitHub project board. Move all completed Sprint 1 items to Done. For any incomplete items, add a one-sentence note explaining what was not finished.
+**Step 1.** Open your team's GitHub project board. Move all completed Sprint 2 items to Done. For any incomplete items, add a one-sentence note explaining what was not finished.
 
 **Step 2.** Each team member answers these three questions. The Scrum Master facilitates. Record answers in your Google Doc under "Sprint 2 Close."
 
