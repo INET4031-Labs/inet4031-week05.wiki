@@ -1,6 +1,6 @@
 ﻿## Week 5: Observability and Monitoring
 
-**Sprint 3 Kickoff | Synchronous**
+**Sprint 3 Kickoff**
 
 ### Overview
 
@@ -440,7 +440,7 @@ Push any remaining files into your team's repository in preparation for next wee
 
 ### Sprint Backlog: Preparing for Week 6
 
-Week 6 is asynchronous. Before leaving, the Scrum Master ensures the following tickets are open:
+Before leaving, the Scrum Master ensures the following tickets are open:
 
 - Write GitHub Actions CI pipeline for Docker build and push
 - Write scheduled workflow (cron syntax)
