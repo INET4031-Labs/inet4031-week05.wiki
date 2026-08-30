@@ -4,7 +4,7 @@
 
 ### Overview
 
-In this lab, you deploy the kube-prometheus-stack using Helm into your k3d cluster, configure Prometheus to scrape container metrics from cAdvisor and kubelet, and build Grafana dashboards that surface the USE method (Utilization, Saturation, Errors) for your application stack. After completing this lab, you will have a working observability stack producing real metrics from your application, with Prometheus confirmed to scrape the specific metric (`container_cpu_cfs_throttled_seconds_total`) that Week 9 depends on for CPU throttling diagnosis.
+In this lab, you deploy the kube-prometheus-stack using Helm into your k3d cluster, configure Prometheus to scrape container metrics from cAdvisor and kubelet, and build Grafana dashboards that surface the USE method (Utilization, Saturation, Errors) for your application stack. After completing this lab, you will have a working observability stack producing real metrics from your application, with Prometheus confirmed to scrape the specific metric (`container_cpu_cfs_throttled_periods_total`) that Week 9 depends on for CPU throttling diagnosis.
 
 > **Cross-week dependency (mandatory):** This lab has a specific metric verification step that must pass before Week 9 can work. Do not skip Validation Check 3.
 
@@ -37,16 +37,21 @@ rm -rf temp-week05
 
 > **Why remove `temp-week05/.git` before copying anything in?** If you skip that step, you'd end up with a second, independent Git repository nested inside your team's repository. Git would track your team repo but ignore everything inside `temp-week05`, so none of the starter files would actually show up when you check `git status`.
 
-`prometheus-values.yaml` and `smoke-test.js` land in `week-5/` and still have `TODO` review comments for you to work through -- they are starting points, not finished answers. `docs/` merges into your repo's root-level `docs/`.
+`prometheus-values.yaml` and `smoke-test.js` land in `week-5/` and still have `TODO` review comments for you to work through, they are starting points, not finished answers. `docs/` merges into your repo's root-level `docs/`.
 
 ### Sprint Review: Sprint 2
 
 **Step 1.** Open the sprint board. Move all Sprint 2 items to Done. For incomplete items, add a one-line note on what remains.
 
-**Step 2.** Sprint retrospective (whole group, record in Google Doc under "Sprint 2 Close"):
-- What worked well this sprint?
-- What slowed the team down?
-- What one practice change would you make in Sprint 3?
+### Sprint Review: Sprint 1
+
+**Step 1.** Open your team's GitHub project board. Move all completed Sprint 1 items to Done. For any incomplete items, add a one-sentence note explaining what was not finished.
+
+**Step 2.** Each team member answers these three questions. The Scrum Master facilitates. Record answers in your Google Doc under "Sprint 2 Close."
+
+- What did you contribute to Sprint 2?
+- What is the most important thing the team shipped?
+- What would you do differently if Sprint 2 started again?
 
 **Step 3.** Environment checkpoint.
 
@@ -96,7 +101,7 @@ Expected: `Update Complete. Happy Helming!`
 kubectl create namespace monitoring
 ```
 
-**Step 4.** Create `week-5/prometheus-values.yaml`. This configuration enables cAdvisor and kubelet scraping explicitly. This is what makes Week 9's CPU throttling diagnosis work.
+**Step 4.** Look at the file in `week-5/prometheus-values.yaml`. This configuration enables cAdvisor and kubelet scraping explicitly. This is what makes Week 9's CPU throttling diagnosis work.
 
 ```yaml
 prometheus:
@@ -144,18 +149,18 @@ Wait until all pods show `Running` or `Completed`. Press `Ctrl+C` when stable.
 
 ### Part 2: Verify cAdvisor/kubelet Metrics Are Available
 
-> **This step is mandatory.** Week 9's CPU throttling diagnosis queries `rate(container_cpu_cfs_throttled_seconds_total[5m])`. If Prometheus is not scraping kubelet metrics, this query returns no data and Week 9 fails. Complete this verification before moving on.
+> **This step is mandatory.** Week 9's CPU throttling diagnosis queries `rate(container_cpu_cfs_throttled_periods_total[5m])`. If Prometheus is not scraping kubelet metrics, this query returns no data and Week 9 fails. Complete this verification before moving on.
 
-**Step 7.** Port-forward Prometheus to your local port.
+**Step 7.** Port-forward Prometheus to your local port. Before you do this, open a new terminal window and ensure that it is SSH'd into your lab environment. Then run the command below:
 
 ```bash
 kubectl port-forward -n monitoring svc/kube-prometheus-stack-prometheus 9090:9090 &
 ```
 
-**Step 8.** Query Prometheus for the throttling metric.
+**Step 8.** Query Prometheus for the throttling metric. Switch from the secondary terminal window to your main one and run the following command below:
 
 ```bash
-curl -s 'http://localhost:9090/api/v1/query?query=container_cpu_cfs_throttled_seconds_total' \
+curl -s 'http://localhost:9090/api/v1/query?query=container_cpu_cfs_throttled_periods_total' \
   | python3 -c "import json,sys; d=json.load(sys.stdin); r=d['data']['result']; print(f'PASS -- {len(r)} series found') if r else print('FAIL -- no data returned')"
 ```
 
@@ -177,9 +182,9 @@ helm upgrade kube-prometheus-stack prometheus-community/kube-prometheus-stack \
 
 Wait two minutes and re-run Step 8.
 
-**Screenshot required:** Add a screenshot showing the Prometheus query returning data for `container_cpu_cfs_throttled_seconds_total` to your Google Doc. Label it "Week 5 -- Week 9 Dependency Verified."
+**Screenshot required:** Add a screenshot showing the Prometheus query returning data for `container_cpu_cfs_throttled_periods_total` to your Google Doc. Label it "Week 5 -- Week 9 Dependency Verified."
 
-**Step 9.** Stop the port-forward.
+**Step 9.** Go to your port-forwarding terminal then press CTRL + C to stop the process. Stop the port-forward with the command below:
 
 ```bash
 kill %1
@@ -215,7 +220,7 @@ Title: `Flask CPU Utilization`
 
 **Panel 2 -- CPU Saturation (throttling):**
 ```
-rate(container_cpu_cfs_throttled_seconds_total{container="flask"}[5m])
+rate(container_cpu_cfs_throttled_periods_total{container="flask"}[5m])
 ```
 Title: `Flask CPU Throttle Rate`
 
@@ -311,10 +316,10 @@ kubectl get servicemonitor -n monitoring | grep kubelet
 
 Expected: at least one row containing `kubelet`.
 
-#### Validation Check: container_cpu_cfs_throttled_seconds_total Returns Data (MANDATORY)
+#### Validation Check: container_cpu_cfs_throttled_periods_total Returns Data (MANDATORY)
 
 ```bash
-curl -s 'http://localhost:9090/api/v1/query?query=container_cpu_cfs_throttled_seconds_total' \
+curl -s 'http://localhost:9090/api/v1/query?query=container_cpu_cfs_throttled_periods_total' \
   | python3 -c "import json,sys; d=json.load(sys.stdin); print('PASS') if d['data']['result'] else print('FAIL')"
 ```
 
@@ -337,7 +342,7 @@ If you see `FAIL`: Week 9's CPU throttling diagnosis will not work. Fix kubelet 
 - `week-5/prometheus-values.yaml` committed (with kubelet scraping enabled)
 - `week-5/smoke-test.js` committed
 - Grafana "Flask USE Dashboard" screenshot in Google Doc
-- Screenshot of `container_cpu_cfs_throttled_seconds_total` returning data from Prometheus (labeled "Week 9 Dependency Verified")
+- Screenshot of `container_cpu_cfs_throttled_periods_total` returning data from Prometheus (labeled "Week 9 Dependency Verified")
 - `./scripts/check-week5.sh` runs clean
 
 ---
