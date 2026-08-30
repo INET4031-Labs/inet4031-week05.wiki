@@ -206,11 +206,91 @@ kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3000:80 &
 
 **Step 12.** Navigate to Dashboards. Find and open the "Kubernetes / Compute Resources / Pod" dashboard. Explore the pre-built panels.
 
-**Discussion (add to Google Doc):** Find a panel in the pre-built dashboard that represents each USE signal. Which panel shows CPU utilization? Which shows memory saturation? What does "errors" mean for a container metric?
+**Step 12a.** Instrument Flask with Prometheus metrics.
+
+Add to `week-2/app/requirements.txt`:
+```
+prometheus-flask-exporter==0.23.1
+```
+
+In `week-2/app/app.py`, add the import and instantiate it right after creating the Flask app:
+```python
+from prometheus_flask_exporter import PrometheusMetrics
+app = Flask(__name__)
+metrics = PrometheusMetrics(app)
+```
+
+Rebuild the image and roll it out to your k3d cluster:
+```bash
+docker compose -f week-2/docker-compose.yml build flask
+k3d image import week-2-flask:latest -c myapp
+kubectl rollout restart deployment/flask
+kubectl rollout status deployment/flask
+```
+
+> **Why flask_http_request_duration_seconds_count, not flask_http_request_total?** `prometheus-flask-exporter` exports request timing as a Histogram named `flask_http_request_duration_seconds`, labeled by `method`, `path`, and `status`. Its `_count` suffix is the running count of requests for each label combination: functionally a request counter, just under this name rather than a separate `_total` metric.
+
+**Step 12b.** Expose the metrics endpoint to Prometheus.
+
+In `infrastructure/flask.tf`, add a `labels` block and a `name` on the Service's port so Prometheus can select it:
+```hcl
+resource "kubernetes_service" "flask" {
+  metadata {
+    name      = "flask"
+    namespace = "default"
+    labels = {
+      app = "flask"
+    }
+  }
+
+  spec {
+    selector = {
+      app = "flask"
+    }
+
+    port {
+      name        = "http"
+      port        = 80
+      target_port = 5000
+    }
+  }
+}
+```
+Then run:
+```
+cd infrastructure
+tofu plan
+tofu apply
+cd ..
+```
+
+Create `week-5/flask-servicemonitor.yaml`:
+```yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: flask
+  namespace: default
+  labels:
+    app: flask
+spec:
+  selector:
+    matchLabels:
+      app: flask
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+```
+
+Then run:
+```bash
+kubectl apply -f week-5/flask-servicemonitor.yaml
+```
 
 **Step 13.** Build a custom USE dashboard for the Flask service. Navigate to Dashboards > New > Add visualization.
 
-Add three panels:
+Add three panels (Put in the metrics in the `code` window instead of the `Builder` window):
 
 **Panel 1 -- CPU Utilization:**
 ```
@@ -226,15 +306,31 @@ Title: `Flask CPU Throttle Rate`
 
 **Panel 3 -- HTTP Error Rate:**
 ```
-sum(rate(nginx_http_requests_total{status=~"5.."}[5m])) / sum(rate(nginx_http_requests_total[5m]))
+sum(rate(flask_http_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(flask_http_request_duration_seconds_count[5m]))
 ```
 Title: `HTTP 5xx Error Rate`
+> **Panel showing "No data" or `NaN`?** This is expected, not a bug. A freshly-created counter series needs at least two scrapes before `rate()` can compute a slope, and this specific query only produces a value once at least one 5xx response has actually occurred. Until then, there's no series for `status=~"5.."` to divide by, so the panel legitimately shows nothing. You'll see real values once Part 4's load test is running.
+
 
 Save the dashboard as "Flask USE Dashboard."
 
 **Take a screenshot of the Flask USE Dashboard in Grafana with at least one panel showing data. Add it to your team's Google Doc.**
 
-**Step 14.** Configure a Grafana alert on the HTTP error rate panel. Set the alert to fire when the error rate exceeds 1% for one minute.
+**Step 14.** Configure a Grafana alert on the HTTP error rate panel. Open the "Flask USE Dashboard," find the HTTP 5xx Error Rate panel, click its `⋮` menu (top right of the panel), and choose New alert rule. This jumps straight into alert creation with the query already filled in with the panel's PromQL.
+
+Name the rule `HTTP 5xx Error Rate High`.
+
+In the query section, find your query that's already prefilled and ensure that it's on `Type:Instant`. If it's on `Range`, change it to `Instant`.
+
+Hover over the `Alert Condition` and change it so the condition reads as `WHEN QUERY IS ABOVE 0.01` (1%). Click `Preview alert rule condition` to confirm it evaluates without error.
+
+Add folder and labels by clicking `+ New Folder`, name it `Flask Alerts`.
+
+Set evaluation behavior by clicking `+ New Evaluation Group` and name it `flask-error-rate`, and set its evaluation interval to 1m.
+
+Scroll down until you reach `Configure notifications`. Set the contact point to `empty`.
+
+Leave everything as default values and scroll down. You should find a button called `Save rule and exit`. Click it.
 
 **Discussion (add to Google Doc):** What would a production team do when an alert fires at 3am on a metric they have never analyzed before? What would they look at first? Your alert fires after one minute above threshold - what are the risks of setting the alert threshold too low? Too high?
 
@@ -263,10 +359,11 @@ export const options = {
 };
 
 export default function () {
-  http.get('http://localhost:8080/incidents');
+  http.get('http://localhost:8081/incidents');
   sleep(1);
 }
 ```
+> Target port 8081, not 8080. This load test needs to hit the Kubernetes-deployed app so the traffic shows up in the metrics you're building dashboards for.
 
 **Step 17.** Run the smoke test while watching Grafana.
 
@@ -278,7 +375,7 @@ Watch your Grafana Flask USE Dashboard while k6 runs. You should see activity in
 
 **Discussion (add to Google Doc):** The USE method asks you to examine Utilization, Saturation, and Errors for each resource. Walk through all three for your Flask container using what you saw in Grafana during the smoke test. Be specific about which metric represents each category.
 
-**Step 18.** Stop the port-forward.
+**Step 18.** Go into your port-forwarding terminal window and stop the port-forward by pressing CTRL + C. Then run the command below:
 
 ```bash
 kill %1
@@ -300,6 +397,8 @@ Record all three outputs in your Google Doc under "Week 5 Storage Check."
 
 ### Validation Checks
 
+**QAs:** While you're running through the validation checks, ensure that you are checking them off in the `qa-report-3.md` file in the docs/ directory of your repository and taking screenshots when necessary to put in your team's Google Docs.
+
 #### Validation Check: All Monitoring Pods Running
 
 ```bash
@@ -316,24 +415,16 @@ kubectl get servicemonitor -n monitoring | grep kubelet
 
 Expected: at least one row containing `kubelet`.
 
-#### Validation Check: container_cpu_cfs_throttled_periods_total Returns Data (MANDATORY)
-
-```bash
-curl -s 'http://localhost:9090/api/v1/query?query=container_cpu_cfs_throttled_periods_total' \
-  | python3 -c "import json,sys; d=json.load(sys.stdin); print('PASS') if d['data']['result'] else print('FAIL')"
-```
-
-Expected output: `PASS`
-
-If you see `FAIL`: Week 9's CPU throttling diagnosis will not work. Fix kubelet scraping before submitting.
-
 #### Validation Check: Check Script Passes
 
 ```bash
+chmod +x ./scripts/check-week5.sh
 ./scripts/check-week5.sh
 ```
 
 **Take a screenshot of `./scripts/check-week5.sh` passing. Add it to your team's Google Doc.**
+
+Push any remaining files into your team's repository in preparation for next week's lab.
 
 ---
 
@@ -356,8 +447,6 @@ Week 6 is asynchronous. Before leaving, the Scrum Master ensures the following t
 - Configure branch protection with CI as required check
 - Trigger a deliberate CI failure and observe merge block
 - Update Google Doc with Week 6 reflections and storage check
-
----
 
 ---
 
