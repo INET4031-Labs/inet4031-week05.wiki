@@ -43,7 +43,7 @@ rm -rf temp-week05
 
 **Step 1.** Open the sprint board. Move all Sprint 2 items to Done. For incomplete items, add a one-line note on what remains. Open your team's GitHub project board. Move all completed Sprint 2 items to Done. For any incomplete items, add a one-sentence note explaining what was not finished.
 
-**Step 2.** Each team member answers these three questions. The Scrum Master facilitates. Record answers in your Google Doc under "Sprint 2 Close."
+**Step 2.** As a team, fill out the What Went Well, What Could Be Better, and What We'll Do Differently Next Sprint sections of `docs/sprint-2-retrospective.md`. The Scrum Master facilitates and records the Team Contributions table. Copy your answers into the Google Doc under "Sprint 2 Close."
 
 - What did you contribute to Sprint 2?
 - What is the most important thing the team shipped?
