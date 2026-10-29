@@ -264,7 +264,7 @@ metrics = PrometheusMetrics(app)
 Rebuild the image and roll it out to your k3d cluster:
 ```bash
 docker compose -f week-2/docker-compose.yml build flask
-k3d image import week-2-flask:latest -c myapp
+k3d image import week-2-flask:latest -c <your-cluster-name>
 kubectl rollout restart deployment/flask
 kubectl rollout status deployment/flask
 ```
